@@ -1,0 +1,27 @@
+# Render — deploy gratis x402 Pay-Per-Answer Agent (CoinGecko Long Tail).
+# Cara pakai: hubungkan repo GitHub publik ke Render → New → Web Service →
+# pilih repo ini → Render membaca file ini. JANGAN commit .env.
+# Variabel rahasia (COINGECKO_API_KEY) diisi di dashboard Render, bukan di sini.
+services:
+  - type: web
+    name: x402-pay-per-answer-agent
+    runtime: node
+    plan: free
+    repo: https://github.com/opelphantom96/x402-pay-per-answer-agent
+    branch: main
+    rootDir: .
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: PAYMENT_MODE
+        value: key
+      - key: MAX_X402_SPEND_USDC_PER_DAY
+        value: "0.50"
+      - key: TOKENLAB_POLISH
+        value: "0"
+      # COINGECKO_API_KEY: set sebagai Secret di dashboard Render (sync: false).
+      - key: COINGECKO_API_KEY
+        sync: false

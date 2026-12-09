@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>x402 Pay-Per-Answer Agent — CoinGecko Long Tail</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+  h1 { font-size: 1.4rem; }
+  .sub { color: #555; }
+  form { display: flex; gap: .5rem; margin: 1rem 0; }
+  input { flex: 1; padding: .6rem; font-size: 1rem; }
+  button { padding: .6rem 1rem; font-size: 1rem; cursor: pointer; }
+  pre { background: #f4f4f4; padding: 1rem; white-space: pre-wrap; word-break: break-word; }
+  .meta { font-size: .85rem; color: #555; }
+  .receipt { border: 1px solid #2a7; background: #f0fff4; padding: .8rem; margin-top: 1rem; }
+  .attr { margin-top: 2rem; font-size: .85rem; color: #777; }
+  .examples button { font-size: .85rem; padding: .3rem .6rem; margin: .2rem .2rem 0 0; }
+</style>
+</head>
+<body>
+<h1>💬 x402 Pay-Per-Answer Agent</h1>
+<p class="sub">Tanya harga / tren / token Solana. Agen mengambil data CoinGecko dan
+membayar tiap request lewat <b>x402 ($0,005 USDC, Solana)</b> — atau pakai API key
+bila mode key aktif. Struk pembayaran onchain tampil di bawah jawaban.</p>
+
+<p class="meta" id="wallet">Memuat info wallet agen…</p>
+<p class="meta" id="health"></p>
+
+<form id="ask-form">
+  <input id="q" type="text" placeholder="Contoh: Berapa harga SOL dan BTC hari ini?" autocomplete="off">
+  <button type="submit">Tanya</button>
+</form>
+<div class="examples">
+  <button data-q="Berapa harga SOL, BTC, ETH hari ini?">Harga SOL/BTC/ETH</button>
+  <button data-q="Koin apa yang paling trending hari ini?">Trending</button>
+  <button data-q="Cari pool pump di Solana">Pool Solana</button>
+</div>
+
+<pre id="out">Jawaban akan muncul di sini.</pre>
+<div id="receipt"></div>
+
+<p class="attr">Data by Coingecko API · CoinGecko Long Tail Hackathon — Track AI Agents ·
+Mode pembayaran: <span id="mode">…</span> · Dibangun tanpa API key saat mode x402 aktif.</p>
+
+<script>
+const $ = (s) => document.querySelector(s);
+async function loadMeta() {
+  try {
+    const [h, w] = await Promise.all([
+      fetch('/api/health').then(r => r.json()),
+      fetch('/api/wallet').then(r => r.json()),
+    ]);
+    $('#mode').textContent = h.paymentMode + (h.paymentMode === 'x402' ? ` (terpakai hari ini $${h.spentTodayUsdc})` : '');
+    $('#health').textContent = 'CoinGecko: ' + (h.coingecko?.gecko_says || JSON.stringify(h.coingecko).slice(0, 80));
+    $('#wallet').textContent = w.connected
+      ? `Wallet agen: ${w.address} · SOL ${w.sol} · USDC ${w.usdc}`
+      : 'Wallet agen: ' + w.note;
+  } catch (e) { $('#wallet').textContent = 'Info wallet gagal dimuat.'; }
+}
+loadMeta();
+
+document.querySelectorAll('.examples button').forEach(b =>
+  b.addEventListener('click', () => { $('#q').value = b.dataset.q; $('#ask-form').requestSubmit(); }));
+
+$('#ask-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const question = $('#q').value.trim();
+  if (!question) return;
+  $('#out').textContent = 'Memikirkan + mengambil data…';
+  $('#receipt').innerHTML = '';
+  try {
+    const r = await fetch('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question }) });
+    const j = await r.json();
+    if (j.error) { $('#out').textContent = 'Error: ' + j.error; return; }
+    $('#out').textContent = j.answer + '\n\n—\nIntent: ' + j.intent +
+      ' · Data via: ' + j.calls.map(c => c.endpoint + ' (' + c.via + ')').join(', ') +
+      ' · Biaya: $' + j.totalCostUsdc.toFixed(4) + ' USDC';
+    if (j.paidOnchain && j.calls.some(c => c.receipt)) {
+      const rc = j.calls.find(c => c.receipt).receipt;
+      $('#receipt').innerHTML = '<div class="receipt">🧾 <b>Struk pembayaran onchain (x402)</b><br>' +
+        'Jumlah: $' + (rc.amountUsdc ?? 0.005) + ' USDC · Jaringan: Solana · Penerima: ' + (rc.payTo || 'CoinGecko') +
+        (rc.txSignature ? '<br>Tx: <a href="https://solscan.io/tx/' + rc.txSignature + '" target="_blank">' + rc.txSignature + '</a>' : '<br>(Tx tercatat di facilitator CoinGecko — signature menyusul di log server.)') +
+        '</div>';
+    }
+  } catch (e) { $('#out').textContent = 'Error: ' + e.message; }
+});
+</script>
+</body>
+</html>
