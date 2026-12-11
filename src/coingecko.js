@@ -20,7 +20,10 @@ export async function request(path, params = {}) {
   const url = buildUrl(path, params);
   if (CONFIG.paymentMode === 'x402') {
     try {
-      const { data, receipt } = await fetchPaid(url);
+      // Endpoint berbayar CoinGecko ada di bawah /x402 (402 terverifikasi
+      // 11 Des 2026: amount 5000, USDC Solana). Tanpa prefix ini server
+      // menjawab 401 key, bukan 402.
+      const { data, receipt } = await fetchPaid(buildUrl('/x402' + path, params));
       return { data, via: 'x402', costUsdc: receipt.amountUsdc ?? 0.005, receipt };
     } catch (err) {
       if (!CONFIG.apiKey) throw err;
@@ -46,6 +49,9 @@ export const cg = {
     ids, vs_currencies: vs, include_24hr_change: true, include_market_cap: true, include_24hr_vol: true,
   }),
   trending: () => request('/search/trending'),
+  // Trending pools Solana — tersedia di mode key DAN x402 (terverifikasi
+  // 402 pada 11 Des 2026; /search/trending TIDAK ada di x402 -> 404).
+  trendingPools: () => request('/onchain/networks/solana/trending_pools'),
   tokenPriceSolana: (addresses) => request(
     `/onchain/simple/networks/solana/token_price/${addresses}`,
     { include_market_cap: true, include_24hr_price_change: true },

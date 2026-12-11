@@ -75,7 +75,12 @@ export function getX402Client() {
     throw new Error('Mode x402 butuh AGENT_SOLANA_KEYPAIR (path keypair agen).');
   }
   client = createX402Client({
-    wallet: kp, // Keypair memenuhi interface WalletAdapter (publicKey + signTransaction)
+    // Keypair mentah TIDAK memenuhi WalletAdapter x402-solana (butuh
+    // signTransaction async) — bungkus eksplisit. Secret tetap di proses ini.
+    wallet: {
+      publicKey: kp.publicKey,
+      signTransaction: async (tx) => { tx.sign([kp]); return tx; },
+    },
     network: CONFIG.x402.network,
     rpcUrl: CONFIG.rpcMainnet,
     amount: CONFIG.x402.maxAmountBaseUnits, // batas per request

@@ -48,6 +48,9 @@ export function route(question) {
     return { intent: 'token', params: { address } };
   }
   const ids = detectSymbols(q);
+  if (ids.length >= 2 && /\b(banding|bandingkan|compare|vs|versus|lawan|mana yang)\b/.test(q)) {
+    return { intent: 'compare', params: { ids } };
+  }
   return { intent: 'price', params: { ids: ids.length ? ids : ['solana', 'bitcoin', 'ethereum'] } };
 }
 
@@ -87,17 +90,32 @@ export async function ask(question) {
     const changes = params.ids.map((id) => r.data[id]?.usd_24h_change).filter((x) => x !== undefined);
     const avg = changes.length ? changes.reduce((a, b) => a + b, 0) / changes.length : null;
     answer = `Harga saat ini:\n${lines.join('\n')}\n${verdict(avg)}`;
+  } else if (intent === 'compare') {
+    const r = await cg.simplePrice(params.ids.join(','));
+    calls.push({ endpoint: '/simple/price', via: r.via, costUsdc: r.costUsdc, receipt: r.receipt || null });
+    data = r.data;
+    const rows = params.ids.map((id) => ({ id, d: r.data[id] })).filter((x) => x.d);
+    const lines = rows.map(({ id, d }) =>
+      `• ${id.toUpperCase()}: ${fmtUsd(d.usd)} (24j ${fmtPct(d.usd_24h_change)}, mcap ${fmtUsd(d.usd_market_cap)}, vol 24j ${fmtUsd(d.usd_24h_vol)})`);
+    const byChange = [...rows].sort((a, b) => (b.d.usd_24h_change ?? -1e9) - (a.d.usd_24h_change ?? -1e9));
+    const byMcap = [...rows].sort((a, b) => (b.d.usd_market_cap ?? 0) - (a.d.usd_market_cap ?? 0));
+    answer = `Perbandingan ${params.ids.map((i) => i.toUpperCase()).join(' vs ')}:\n${lines.join('\n')}\n`
+      + `Momentum 24j terkuat: ${byChange[0].id.toUpperCase()} (${fmtPct(byChange[0].d.usd_24h_change)}). `
+      + `Market cap terbesar: ${byMcap[0].id.toUpperCase()} (${fmtUsd(byMcap[0].d.usd_market_cap)}).`;
   } else if (intent === 'trending') {
-    const r = await cg.trending();
-    calls.push({ endpoint: '/search/trending', via: r.via, costUsdc: r.costUsdc, receipt: r.receipt || null });
-    const top = (r.data.coins || []).slice(0, 5);
-    data = { coins: top };
-    const lines = top.map((c, i) => {
-      const it = c.item;
-      const ch = it.data?.price_change_percentage_24h?.usd;
-      return `${i + 1}. ${it.name} (${it.symbol}) — ${fmtUsd(it.data?.price)} (24j ${fmtPct(ch)})`;
+    // Trending pools Solana: jalan di mode key dan x402 (search/trending
+    // tidak tersedia lewat x402).
+    const r = await cg.trendingPools();
+    calls.push({ endpoint: '/onchain/networks/solana/trending_pools', via: r.via, costUsdc: r.costUsdc, receipt: r.receipt || null });
+    const pools = (r.data.data || []).slice(0, 5);
+    data = { pools };
+    const lines = pools.map((p, i) => {
+      const a = p.attributes;
+      return `${i + 1}. ${a.name} — harga ${fmtUsd(a.base_token_price_usd)} (24j ${fmtPct(a.price_change_percentage?.h24)}), volume 24j ${fmtUsd(a.volume_usd?.h24)}, likuiditas ${fmtUsd(a.reserve_in_usd)}`;
     });
-    answer = `Koin paling trending di CoinGecko saat ini:\n${lines.join('\n')}\n${top[0] ? verdict(top[0].item.data?.price_change_percentage_24h?.usd) : ''}`;
+    answer = pools.length
+      ? `Pool Solana paling trending di CoinGecko saat ini:\n${lines.join('\n')}\n${verdict(pools[0].attributes.price_change_percentage?.h24)}`
+      : 'Data trending pools Solana tidak tersedia saat ini.';
   } else if (intent === 'token') {
     const r = await cg.tokenPriceSolana(params.address);
     calls.push({ endpoint: `/onchain/simple/networks/solana/token_price/${params.address}`, via: r.via, costUsdc: r.costUsdc, receipt: r.receipt || null });

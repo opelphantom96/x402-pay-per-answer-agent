@@ -1,62 +1,76 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>x402 Pay-Per-Answer Agent — CoinGecko Long Tail</title>
 <style>
-  body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
-  h1 { font-size: 1.4rem; }
-  .sub { color: #555; }
-  form { display: flex; gap: .5rem; margin: 1rem 0; }
+  body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+  h1 { font-size: 1.45rem; margin-bottom: .2rem; }
+  .sub { color: #444; }
+  form { display: flex; gap: .5rem; margin: 1rem 0 .5rem; }
   input { flex: 1; padding: .6rem; font-size: 1rem; }
   button { padding: .6rem 1rem; font-size: 1rem; cursor: pointer; }
   pre { background: #f4f4f4; padding: 1rem; white-space: pre-wrap; word-break: break-word; }
-  .meta { font-size: .85rem; color: #555; }
-  .receipt { border: 1px solid #2a7; background: #f0fff4; padding: .8rem; margin-top: 1rem; }
+  .meta { font-size: .85rem; color: #555; word-break: break-all; }
+  .receipt { border: 1px solid #2a7; background: #f0fff4; padding: .8rem; margin-top: 1rem; word-break: break-all; }
+  .proof { border: 1px solid #99c; background: #f4f6ff; padding: .8rem 1rem; margin-top: 1.5rem; }
+  .proof li { margin: .35rem 0; word-break: break-all; font-size: .9rem; }
   .attr { margin-top: 2rem; font-size: .85rem; color: #777; }
   .examples button { font-size: .85rem; padding: .3rem .6rem; margin: .2rem .2rem 0 0; }
 </style>
 </head>
 <body>
 <h1>💬 x402 Pay-Per-Answer Agent</h1>
-<p class="sub">Tanya harga / tren / token Solana. Agen mengambil data CoinGecko dan
-membayar tiap request lewat <b>x402 ($0,005 USDC, Solana)</b> — atau pakai API key
-bila mode key aktif. Struk pembayaran onchain tampil di bawah jawaban.</p>
+<p class="sub">Ask about prices, trending Solana pools, or compare tokens (Indonesian or English).
+The agent fetches CoinGecko data and <b>pays per request via x402 — $0.005 USDC on Solana,
+no API key</b>. Every paid answer shows its onchain receipt. In key mode (this public demo)
+the same answers are served with the Analyst API key; the mainnet payments below are real
+and verifiable.</p>
 
-<p class="meta" id="wallet">Memuat info wallet agen…</p>
+<p class="meta" id="wallet">Loading agent wallet…</p>
 <p class="meta" id="health"></p>
 
 <form id="ask-form">
-  <input id="q" type="text" placeholder="Contoh: Berapa harga SOL dan BTC hari ini?" autocomplete="off">
-  <button type="submit">Tanya</button>
+  <input id="q" type="text" placeholder="e.g. Bandingkan SOL vs ETH / What is trending?" autocomplete="off">
+  <button type="submit">Ask</button>
 </form>
 <div class="examples">
-  <button data-q="Berapa harga SOL, BTC, ETH hari ini?">Harga SOL/BTC/ETH</button>
-  <button data-q="Koin apa yang paling trending hari ini?">Trending</button>
-  <button data-q="Cari pool pump di Solana">Pool Solana</button>
+  <button data-q="Berapa harga SOL, BTC, ETH hari ini?">Prices SOL/BTC/ETH</button>
+  <button data-q="Bandingkan SOL vs ETH">Compare SOL vs ETH</button>
+  <button data-q="Koin apa yang paling trending hari ini?">Trending pools</button>
+  <button data-q="Cari pool BONK di Solana">BONK pools</button>
 </div>
 
-<pre id="out">Jawaban akan muncul di sini.</pre>
+<pre id="out">Your answer will appear here.</pre>
 <div id="receipt"></div>
 
+<div class="proof" id="proof"><b>🧾 Mainnet proof (11 Dec 2026, Solana)</b><br>Loading…</div>
+
 <p class="attr">Data by Coingecko API · CoinGecko Long Tail Hackathon — Track AI Agents ·
-Mode pembayaran: <span id="mode">…</span> · Dibangun tanpa API key saat mode x402 aktif.</p>
+Payment mode: <span id="mode">…</span></p>
 
 <script>
 const $ = (s) => document.querySelector(s);
+const txLink = (sig) => '<a href="https://solscan.io/tx/' + sig + '" target="_blank" rel="noopener">' + sig.slice(0, 16) + '…</a>';
 async function loadMeta() {
   try {
-    const [h, w] = await Promise.all([
+    const [h, w, p] = await Promise.all([
       fetch('/api/health').then(r => r.json()),
       fetch('/api/wallet').then(r => r.json()),
+      fetch('/api/proof').then(r => r.json()),
     ]);
-    $('#mode').textContent = h.paymentMode + (h.paymentMode === 'x402' ? ` (terpakai hari ini $${h.spentTodayUsdc})` : '');
-    $('#health').textContent = 'CoinGecko: ' + (h.coingecko?.gecko_says || JSON.stringify(h.coingecko).slice(0, 80));
-    $('#wallet').textContent = w.connected
-      ? `Wallet agen: ${w.address} · SOL ${w.sol} · USDC ${w.usdc}`
-      : 'Wallet agen: ' + w.note;
-  } catch (e) { $('#wallet').textContent = 'Info wallet gagal dimuat.'; }
+    $('#mode').textContent = h.paymentMode + (h.paymentMode === 'x402' ? ` (spent today $${h.spentTodayUsdc})` : '');
+    $('#health').textContent = 'CoinGecko: ' + (h.coingecko?.gecko_says || '');
+    $('#wallet').innerHTML = w.connected
+      ? `Agent wallet: <a href="https://solscan.io/account/${w.address}" target="_blank" rel="noopener">${w.address}</a> · SOL ${w.sol} · USDC ${w.usdc}`
+      : `Agent wallet (mainnet): <a href="https://solscan.io/account/${p.agentWallet}" target="_blank" rel="noopener">${p.agentWallet}</a> · SOL ${p.balancesAfter.sol} · USDC ${p.balancesAfter.usdc} (after proof payments)`;
+    $('#proof').innerHTML = '<b>🧾 Mainnet proof (11 Dec 2026, Solana)</b><ul>' +
+      `<li>Funded ${p.fundingSol} SOL — tx ${txLink(p.fundingTx)}</li>` +
+      `<li>Swapped ${p.swap.solIn} SOL → ${p.swap.usdcOut} USDC via ${p.swap.via} — tx ${txLink(p.swap.tx)}</li>` +
+      p.payments.map(x => `<li>Paid $${x.amountUsdc} USDC to CoinGecko for <code>${x.endpoint}</code> (“${x.question}”) — tx ${txLink(x.tx)}</li>`).join('') +
+      `<li>Balances after: ${p.balancesAfter.sol} SOL · ${p.balancesAfter.usdc} USDC</li></ul>`;
+  } catch (e) { $('#wallet').textContent = 'Failed to load wallet info.'; }
 }
 loadMeta();
 
@@ -67,7 +81,7 @@ $('#ask-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const question = $('#q').value.trim();
   if (!question) return;
-  $('#out').textContent = 'Memikirkan + mengambil data…';
+  $('#out').textContent = 'Thinking + fetching data…';
   $('#receipt').innerHTML = '';
   try {
     const r = await fetch('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question }) });
@@ -75,13 +89,13 @@ $('#ask-form').addEventListener('submit', async (e) => {
     if (j.error) { $('#out').textContent = 'Error: ' + j.error; return; }
     $('#out').textContent = j.answer + '\n\n—\nIntent: ' + j.intent +
       ' · Data via: ' + j.calls.map(c => c.endpoint + ' (' + c.via + ')').join(', ') +
-      ' · Biaya: $' + j.totalCostUsdc.toFixed(4) + ' USDC';
-    if (j.paidOnchain && j.calls.some(c => c.receipt)) {
-      const rc = j.calls.find(c => c.receipt).receipt;
-      $('#receipt').innerHTML = '<div class="receipt">🧾 <b>Struk pembayaran onchain (x402)</b><br>' +
-        'Jumlah: $' + (rc.amountUsdc ?? 0.005) + ' USDC · Jaringan: Solana · Penerima: ' + (rc.payTo || 'CoinGecko') +
-        (rc.txSignature ? '<br>Tx: <a href="https://solscan.io/tx/' + rc.txSignature + '" target="_blank">' + rc.txSignature + '</a>' : '<br>(Tx tercatat di facilitator CoinGecko — signature menyusul di log server.)') +
-        '</div>';
+      ' · Cost: $' + j.totalCostUsdc.toFixed(4) + ' USDC';
+    const paid = j.calls.find(c => c.receipt && c.receipt.transaction);
+    if (paid) {
+      const rc = paid.receipt;
+      $('#receipt').innerHTML = '<div class="receipt">🧾 <b>Onchain payment receipt (x402)</b><br>' +
+        'Amount: $' + (rc.amountUsdc ?? 0.005) + ' USDC · Network: Solana · Payee: ' + (rc.payTo || 'CoinGecko') +
+        '<br>Tx: ' + txLink(rc.transaction) + '</div>';
     }
   } catch (e) { $('#out').textContent = 'Error: ' + e.message; }
 });

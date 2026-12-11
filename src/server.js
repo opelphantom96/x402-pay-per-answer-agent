@@ -11,6 +11,7 @@ import { ask } from './agent.js';
 import { agentWalletSummary } from './wallet.js';
 import { readLedger, spentTodayUsdc } from './x402.js';
 import { cg } from './coingecko.js';
+import { PROOF } from './proof.js';
 
 const UI = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
 
@@ -49,6 +50,9 @@ const server = createServer(async (req, res) => {
     }
     if (req.method === 'GET' && url.pathname === '/api/wallet') {
       return json(res, 200, await agentWalletSummary());
+    }
+    if (req.method === 'GET' && url.pathname === '/api/proof') {
+      return json(res, 200, PROOF);
     }
     if (req.method === 'GET' && url.pathname === '/api/receipts') {
       return json(res, 200, { receipts: readLedger(20) });

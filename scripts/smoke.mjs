@@ -39,11 +39,11 @@ check('Agen jawab price', a1.intent === 'price' && a1.answer.includes('SOLANA') 
 console.log('--- jawaban price ---\n' + a1.answer);
 
 const a2 = await ask('Koin apa yang paling trending hari ini?');
-check('Agen jawab trending', a2.intent === 'trending' && (a2.data?.coins?.length || 0) > 0,
-  `intent=${a2.intent} coins=${a2.data?.coins?.length || 0}`);
+check('Agen jawab trending', a2.intent === 'trending' && (a2.data?.pools?.length || 0) > 0,
+  `intent=${a2.intent} pools=${a2.data?.pools?.length || 0}`);
 console.log('--- jawaban trending (baris 1) ---\n' + a2.answer.split('\n')[1]);
 
-check('Tidak ada pembayaran x402 terjadi', spentTodayUsdc() === 0, `spent=$${spentTodayUsdc()}`);
+check('Smoke tidak menambah pembayaran (mode key)', a1.totalCostUsdc === 0 && a2.totalCostUsdc === 0, `spentToday=$${spentTodayUsdc()}`);
 
 console.log(failures === 0 ? '\nSMOKE: SEMUA LOLOS' : `\nSMOKE: ${failures} GAGAL`);
 process.exit(failures === 0 ? 0 : 1);

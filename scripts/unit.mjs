@@ -43,9 +43,13 @@ check('config network solana', CONFIG.x402.network === 'solana', CONFIG.x402.net
 check('config mode default key', CONFIG.paymentMode === 'key' || CONFIG.paymentMode === 'x402', CONFIG.paymentMode);
 check('config polish default mati', CONFIG.llmPolish === false, String(CONFIG.llmPolish));
 
-// --- Ledger: belum ada pembayaran ---
-check('ledger kosong saat belum ada pembayaran', readLedger().length === 0, `len=${readLedger().length}`);
-check('spent hari ini $0', spentTodayUsdc() === 0, `$${spentTodayUsdc()}`);
+// --- Ledger: konsisten (boleh berisi bukti mainnet nyata) ---
+check('ledger terbaca', Array.isArray(readLedger()), `len=${readLedger().length}`);
+check('spent hari ini >= 0 dan kelipatan $0,005', spentTodayUsdc() >= 0 && Math.abs(spentTodayUsdc() / 0.005 - Math.round(spentTodayUsdc() / 0.005)) < 1e-9, `$${spentTodayUsdc()}`);
+
+// --- Routing compare ---
+r = route('Bandingkan SOL vs ETH');
+check('route compare SOL vs ETH', r.intent === 'compare' && r.params.ids.join(',') === 'solana,ethereum', JSON.stringify(r));
 
 console.log(failures === 0 ? '\nUNIT: SEMUA LOLOS' : `\nUNIT: ${failures} GAGAL`);
 process.exit(failures === 0 ? 0 : 1);
